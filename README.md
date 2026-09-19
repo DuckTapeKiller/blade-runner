@@ -60,6 +60,7 @@ A dark city is never still.
 | **Searchlight** | A soft band crosses the window every 52 seconds. |
 | **Cold start** | The workspace warms up like a tube, once per session. |
 | **Charge** | A file row takes a pulse of light as the pointer crosses it. |
+| **Tears** | Bands rake across the frame, the tab rail, the ribbon icons and the tab readout, each on its own long prime period. |
 
 Four rules keep it from becoming a strobe:
 
@@ -82,9 +83,9 @@ powered. The frame is tracked separately from content borders, so the structure 
 without the code blocks and tables inside the page flashing along with it.
 
 **The title is slightly out of register.** In the dark, the note title and every H1
-carry a one-pixel chromatic split: cyan left, magenta right, as though projected out
-of alignment. One pixel is deliberate — at two it stops reading as a hologram and
-starts reading as a typo.
+carry a one-pixel chromatic split — the primary signal to the left, the secondary to
+the right — as though projected out of alignment. One pixel is deliberate: at two it
+stops reading as a hologram and starts reading as a typo.
 
 **Tabs are chamfered.** Vertical sides, both top corners cut, open along the bottom
 where the tab meets the page, drawn as a lit outline.
@@ -94,6 +95,16 @@ title set as a machine label, and body text left at normal value so a callout ca
 three paragraphs and still be read.
 
 ![Code and diagrams](docs/dark-code.png)
+
+## On a phone
+
+The shape language holds. Obsidian declares its mobile radii on `.is-mobile`,
+which outranks a plain `body` rule, so an angular theme quietly gets 44–52px
+pills on the navigation bar, the drawer, every button and every input. Those are
+re-declared and then chamfered rather than merely squared: things that float
+take all four corners cut, sheets that rise from an edge take the two that are
+free. Folder rows size themselves from `--nav-item-size` rather than a fixed
+value, so they stay in proportion with the file rows on both platforms.
 
 ## Install
 
@@ -115,7 +126,7 @@ already sets.
 
 | Group | What it does |
 | --- | --- |
-| **Signal** | Primary and secondary accent — cyan, magenta, acid, amber, violet — and **Bloom**, how far neon bleeds into the dark. `0` turns every glow off. |
+| **Signal** | Primary and secondary accent — amber by default, plus cyan, magenta, acid and violet — and **Bloom**, how far neon bleeds into the dark. `0` turns every glow off. |
 | **Typography** | Reading face, signage face, line height, line width. |
 | **Structure** | Corner cut, heading rules, an optional heading level index in the margin. |
 | **Atmosphere** | Rain and rain strength, searchlight, scanlines, grain, vignette, city light, registration marks, **Freeze the city**, **Signage life**. |
@@ -124,16 +135,25 @@ already sets.
 Obsidian's own Appearance settings still control the text size and can override any of
 the three font families.
 
+The scrollbar derives from the accent with relative colour rather than a mix, so it
+keeps the accent's own hue at every preset instead of drifting to whatever sits
+between the accent and the rail.
+
 ## Fonts
 
-The theme asks for faces it does not ship, and falls back cleanly when they are missing.
+**Tomorrow** is bundled with the theme as an embedded face, so it renders the same
+on every machine with nothing to install. It carries the note title, headings,
+body, tabs and the whole interface.
 
 | Role | Face |
 | --- | --- |
-| Reading | [iA Writer Quattro](https://github.com/iaolo/iA-Fonts) — a duospace built for long-form writing |
-| Signage and HUD | [Azeret Mono](https://fonts.google.com/specimen/Azeret+Mono) |
-| Interface | [Geist](https://vercel.com/font) |
-| Alternatives | Literata, Space Mono |
+| Everything | [Tomorrow](https://fonts.google.com/specimen/Tomorrow) — bundled |
+| Code blocks, HUD labels, status bar | [Azeret Mono](https://fonts.google.com/specimen/Azeret+Mono) — needs installing, falls back to any monospace |
+
+The two monospace roles stay monospace on purpose: code needs fixed width for
+column alignment, and the letterspaced caps in the status bar and table headers
+rely on it. Style Settings still offers iA Writer Quattro, Geist, Literata and
+Space Mono if you have them.
 
 ## cssclasses
 

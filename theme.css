@@ -111,7 +111,7 @@ settings:
         description: Drives links, focus rings, active tabs and the caret.
         type: class-select
         allowEmpty: false
-        default: br-signal-cyan
+        default: br-signal-amber
         options:
             -
                 label: Cyan — argon
@@ -518,8 +518,15 @@ settings:
      bar. These sit at class specificity because core ships
      `.mod-macos { --scrollbar-thumb-bg: gray }`, which outranks `body`. */
   --scrollbar-bg: transparent;
-  --scrollbar-thumb-bg: color-mix(in oklch, var(--br-signal) 24%, var(--br-edge-3));
-  --scrollbar-active-thumb-bg: color-mix(in oklch, var(--br-signal) 52%, var(--br-edge-3));
+  /* Mixing the signal into a blue-grey lands on whatever hue sits between the
+     two, and in oklch the short arc from amber (72deg) to the edge blue
+     (265deg) runs through magenta — the thumb came out purple. Relative colour
+     keeps the signal's own hue and only moves lightness and chroma, so the bar
+     is always a desaturated version of the accent whatever the accent is. */
+  --scrollbar-thumb-bg: color-mix(in srgb, var(--br-signal) 24%, var(--br-edge-3));
+  --scrollbar-thumb-bg: oklch(from var(--br-signal) 0.42 calc(c * 0.34) h);
+  --scrollbar-active-thumb-bg: color-mix(in srgb, var(--br-signal) 52%, var(--br-edge-3));
+  --scrollbar-active-thumb-bg: oklch(from var(--br-signal) 0.6 calc(c * 0.72) h);
 }
 
 /* ============================================================================
@@ -617,8 +624,10 @@ settings:
   --input-shadow-hover: inset 0 0 0 1px color-mix(in oklch, var(--br-signal) 30%, transparent);
 
   --scrollbar-bg: transparent;
-  --scrollbar-thumb-bg: color-mix(in oklch, var(--br-signal) 22%, var(--br-edge-2));
-  --scrollbar-active-thumb-bg: color-mix(in oklch, var(--br-signal) 46%, var(--br-edge-3));
+  --scrollbar-thumb-bg: color-mix(in srgb, var(--br-signal) 22%, var(--br-edge-2));
+  --scrollbar-thumb-bg: oklch(from var(--br-signal) 0.74 calc(c * 0.3) h);
+  --scrollbar-active-thumb-bg: color-mix(in srgb, var(--br-signal) 46%, var(--br-edge-3));
+  --scrollbar-active-thumb-bg: oklch(from var(--br-signal) 0.55 calc(c * 0.7) h);
 
   --nav-item-color-active: var(--br-text-bright);
   --nav-item-color-selected: var(--br-text-bright);
@@ -634,8 +643,8 @@ settings:
 
 body {
   /* --- signal assignment ---------------------------------------------- */
-  --br-signal: var(--br-cyan);
-  --br-signal-rgb: var(--br-cyan-rgb);
+  --br-signal: var(--br-amber);
+  --br-signal-rgb: var(--br-amber-rgb);
   --br-second: var(--br-magenta);
   --br-second-rgb: var(--br-magenta-rgb);
 
@@ -707,9 +716,9 @@ body {
   --hr-thickness: 1px;
 
   /* --- accent wiring --------------------------------------------------- */
-  --accent-h: 186;
-  --accent-s: 91%;
-  --accent-l: 55%;
+  --accent-h: 36;
+  --accent-s: 100%;
+  --accent-l: 62%;
   --caret-color: var(--br-signal);
   --text-selection: color-mix(in oklch, var(--br-second) 26%, transparent);
   --background-modifier-border: color-mix(in oklch, var(--br-signal) var(--br-tint-weak), var(--br-edge));
@@ -846,6 +855,29 @@ body.br-scanlines-off .workspace-ribbon { background-image: none; }
 /* only the primary ribbon occupies a column; the secondary one is zero-width
    in this build, so a matching line on the right would hang in open space */
 body:not(.show-ribbon) .workspace::before { display: none; }
+
+/* The vault plate's top rule has the same problem the header rule had: it
+   starts at the panel's edge, so the ribbon column is left open. It cannot be
+   pinned to a fixed offset because the plate's height depends on its contents,
+   so the segment is anchored to the plate itself. Unlike the header rule this
+   needs no -1px nudge: that border is drawn on the plate's TOP edge, which is
+   the pixel anchor(top) already returns. */
+@supports (top: anchor(--br-vault-plate top)) {
+  .workspace-sidedock-vault-profile { anchor-name: --br-vault-plate; }
+  .workspace::after {
+    content: "";
+    position: fixed;
+    position-anchor: --br-vault-plate;
+    top: anchor(top);
+    left: 0;
+    width: var(--ribbon-width);
+    height: 1px;
+    background-color: var(--br-frame);
+    z-index: 11;
+    pointer-events: none;
+  }
+  body:not(.show-ribbon) .workspace::after { display: none; }
+}
 
 /* --- the side dock's tabs read like the root's ----------------------------
    They were carrying a 9% wash and nothing else, so the active pane was
@@ -1734,8 +1766,8 @@ body {
   --metadata-divider-color: var(--br-hairline);
   --metadata-divider-width: 0;
   --metadata-border-color: var(--br-hairline);
-  --metadata-border-width: 1px 0;
-  --metadata-padding: var(--size-4-3) 0;
+  --metadata-border-width: 1px;
+  --metadata-padding: var(--size-4-3);
   --metadata-sidebar-label-text-color: var(--br-text-faint);
 }
 
@@ -1750,6 +1782,22 @@ body:not(.br-hud-sentence-case) .metadata-property-key-input { text-transform: u
 .metadata-property:hover .metadata-property-icon { color: var(--br-signal); }
 .metadata-properties-heading { display: none; }
 .metadata-container { background: transparent; }
+
+/* The corner was already cut, but a cut alone just stops the border; the
+   callouts draw a lit diagonal across theirs, so the property drawer does the
+   same. Identical construction, in the drawer's own border colour. */
+.metadata-container::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(100% - var(--br-cut));
+  width: calc(var(--br-cut) * 1.4142);
+  height: 1px;
+  background: var(--metadata-border-color);
+  transform-origin: 0 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
 
 .metadata-property[data-property-key="tags"] .multi-select-pill,
 .multi-select-pill {
@@ -2342,19 +2390,19 @@ body {
     clip-path: inset(0 0 100% 0);
   }
   91.2% {
-    opacity: 0.42;
+    opacity: 0.22;
     transform: translate3d(-2.4vw, 0, 0);
     filter: saturate(1.4);
     clip-path: inset(21% 0 77% 0);
   }
   91.45% {
-    opacity: 0.72;
+    opacity: 0.38;
     transform: translate3d(1.7vw, 0, 0);
     filter: saturate(1.9) hue-rotate(-8deg);
     clip-path: inset(22% 0 76% 0);
   }
   91.8% {
-    opacity: 0.5;
+    opacity: 0.24;
     transform: translate3d(-0.9vw, 0, 0);
     filter: saturate(1.5) hue-rotate(10deg);
     clip-path: inset(63% 0 34% 0);
@@ -2373,17 +2421,17 @@ body {
     clip-path: inset(0 0 100% 0);
   }
   86.25% {
-    opacity: 0.55;
+    opacity: 0.28;
     transform: translate3d(-9px, 0, 0);
     clip-path: inset(31% 0 65% 0);
   }
   86.6% {
-    opacity: 0.82;
+    opacity: 0.42;
     transform: translate3d(7px, 0, 0);
     clip-path: inset(34% 0 61% 0);
   }
   87.05% {
-    opacity: 0.38;
+    opacity: 0.2;
     transform: translate3d(-3px, 0, 0);
     clip-path: inset(67% 0 27% 0);
   }
@@ -2465,21 +2513,22 @@ body {
   pointer-events: none;
   opacity: 0;
   background:
-    linear-gradient(
-      90deg,
-      transparent 0 4%,
-      color-mix(in oklch, var(--br-signal) 78%, transparent) 4% 19%,
-      transparent 19% 38%,
-      color-mix(in oklch, var(--br-second) 72%, transparent) 38% 63%,
-      transparent 63% 74%,
-      color-mix(in oklch, var(--br-signal) 55%, transparent) 74% 96%,
-      transparent 96% 100%
-    ),
+    linear-gradient(90deg,
+      transparent 0 3%,
+      color-mix(in oklch, var(--br-signal) 34%, transparent) 9%,
+      color-mix(in oklch, var(--br-signal) 34%, transparent) 16%,
+      transparent 26%,
+      transparent 35%,
+      color-mix(in oklch, var(--br-second) 30%, transparent) 44%,
+      color-mix(in oklch, var(--br-second) 30%, transparent) 57%,
+      transparent 68%,
+      transparent 77%,
+      color-mix(in oklch, var(--br-signal) 24%, transparent) 84%,
+      color-mix(in oklch, var(--br-signal) 24%, transparent) 92%,
+      transparent 98%),
     repeating-linear-gradient(
-      to bottom,
-      transparent 0 2px,
-      color-mix(in oklch, var(--br-signal) 32%, transparent) 2px 3px
-    );
+      to bottom, transparent 0 2px,
+      color-mix(in oklch, var(--br-signal) 20%, transparent) 2px 3px);
   mix-blend-mode: screen;
   will-change: opacity, transform, filter, clip-path;
 }
@@ -2497,19 +2546,18 @@ body {
   pointer-events: none;
   opacity: 0;
   background:
-    linear-gradient(
-      90deg,
-      transparent 0 7%,
-      color-mix(in oklch, var(--br-second) 68%, transparent) 7% 31%,
-      transparent 31% 52%,
-      color-mix(in oklch, var(--br-signal) 76%, transparent) 52% 91%,
-      transparent 91% 100%
-    ),
+    linear-gradient(90deg,
+      transparent 0 5%,
+      color-mix(in oklch, var(--br-second) 30%, transparent) 12%,
+      color-mix(in oklch, var(--br-second) 30%, transparent) 27%,
+      transparent 38%,
+      transparent 50%,
+      color-mix(in oklch, var(--br-signal) 34%, transparent) 60%,
+      color-mix(in oklch, var(--br-signal) 34%, transparent) 85%,
+      transparent 94%),
     repeating-linear-gradient(
-      to bottom,
-      transparent 0 2px,
-      color-mix(in oklch, var(--br-second) 28%, transparent) 2px 3px
-    );
+      to bottom, transparent 0 2px,
+      color-mix(in oklch, var(--br-second) 18%, transparent) 2px 3px);
   mix-blend-mode: screen;
   will-change: opacity, transform, clip-path;
 }
@@ -3217,16 +3265,7 @@ body.is-mobile .metadata-property-value,
 body.is-mobile .metadata-property-key {
   border-radius: 0;
 }
-/* On desktop the property drawer is ruled above and below — two lines that
-   read as part of the page's horizontal rhythm. On a phone the column is
-   narrow enough that those two rules look like stray hairlines rather than a
-   container, so it closes into a proper box, with the horizontal padding the
-   side borders now need. */
-body.is-mobile {
-  --metadata-border-width: 1px;
-  --metadata-padding: var(--size-4-3);
-}
-body.is-mobile .metadata-container { clip-path: var(--br-clip-tr); }
+.metadata-container { clip-path: var(--br-clip-tr); }
 
 /* --- everything else that carries a touch radius -------------------------- */
 body.is-mobile .checkbox-container,
