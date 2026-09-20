@@ -671,6 +671,47 @@ body {
   --br-clip-both: polygon(0 0, calc(100% - var(--br-cut)) 0, 100% var(--br-cut), 100% 100%, var(--br-cut) 100%, 0 calc(100% - var(--br-cut)));
   /* a tab: vertical sides, both top corners chamfered, with a closed bottom
      rail where it meets the page */
+  /* CLOSING A CUT CORNER
+     clip-path removes the border along with the fill, so any bordered element
+     with a chamfer ends up with its outline hanging open at the cut. The
+     diagonal that closes it is painted as a background layer rather than a
+     pseudo-element: backgrounds sit inside the clip, need no free ::before or
+     ::after (most of these elements have theirs spoken for), and cost nothing.
+
+     Drop --br-close into an element's background-image and set --br-close-cut
+     to match the cut in its clip-path, and the shape closes.
+
+     (When Electron ships CSS corner shaping, `corner-shape: bevel` does all of
+     this natively and every one of these can go.) */
+  --br-close-cut: var(--br-cut);
+  --br-close-color: var(--br-hairline);
+  /* half-width of the closing diagonal. A 45-degree band of a given
+     perpendicular width rasterises across two pixel rows with partial
+     coverage on each, so it reads lighter than an axis-aligned border of
+     the same nominal weight — hence the band is carried heavier here. */
+  --br-close-w: 1.4px;
+
+  /* NOTE: the two bands below are the defaults only. A custom property is
+     substituted at the element where it is DECLARED, so a band declared here
+     bakes in this element's --br-close-color and nothing further down the
+     tree can change it — :hover, .mod-cta, .notice and .callout would all be
+     silently ignored. Every rule that actually paints a closing diagonal
+     therefore re-declares both bands on itself. */
+
+  /* Two bands are enough for all four corners. A band drawn along the axis
+     "to top right" runs top-left -> bottom-right inside its tile, which is the
+     direction of the cut at the TOP-RIGHT and at the BOTTOM-LEFT. The
+     perpendicular band, "to bottom right", covers the other diagonal pair. */
+  --br-close-a: linear-gradient(to top right,
+      transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)),
+      transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right,
+      transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)),
+      transparent calc(50% + var(--br-close-w)));
+  --br-close: var(--br-close-a);
+
   --br-cut-tab: clamp(4px, calc(var(--br-cut) * 0.72), 11px);
   --br-clip-tab: polygon(
       0 100%, 0 var(--br-cut-tab),
@@ -1056,6 +1097,52 @@ body {
   background-color: color-mix(in oklch, var(--br-signal) 12%, transparent);
   filter: drop-shadow(0 0 var(--br-glow-r) color-mix(in oklch, var(--br-signal) var(--br-glow-mix), transparent));
 }
+
+/* Every element that carries both a cut corner and a border closes it here,
+   with identical geometry, so none of them can be left hanging open. */
+button:not(.clickable-icon),
+.notice,
+.drag-ghost,
+.markdown-rendered pre:not(.frontmatter),
+.modal,
+.prompt,
+.suggestion-container,
+.menu,
+.br-dossier .markdown-preview-sizer,
+.br-dossier .cm-sizer {
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-a);
+  background-position: top right;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  /* The cut is made on the border box, but a background is positioned against
+     the PADDING box by default — so without this the diagonal sits inset by
+     the border width and the corner still reads as open. */
+  background-origin: border-box;
+  background-clip: border-box;
+}
+
+/* Callouts outline themselves with an inset box-shadow, which the clip cuts
+   open exactly like a border does. The diagonal is drawn at full strength, the
+   way the alert panels have always read. */
+.callout {
+  --br-close-color: var(--callout-color);
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-a);
+  background-position: top right;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+
+
 
 /* ============================================================================
    05  SIDEBARS · FILE EXPLORER · SEARCH · OUTLINE
@@ -1578,10 +1665,19 @@ body {
 }
 
 /* images and embeds */
+/* An image's own content paints over its background, so the gradient cannot
+   reach it. Its outline is drawn with stacked drop-shadows instead, which
+   follow the clipped silhouette exactly — diagonal included — and therefore
+   cannot be cut open. */
 .markdown-rendered img:not([class]),
 .markdown-rendered .internal-embed img {
-  border: 1px solid var(--br-hairline);
+  border: 0;
   clip-path: var(--br-clip-tr);
+  filter:
+    drop-shadow(1px 0 0 var(--br-hairline))
+    drop-shadow(-1px 0 0 var(--br-hairline))
+    drop-shadow(0 1px 0 var(--br-hairline))
+    drop-shadow(0 -1px 0 var(--br-hairline));
 }
 
 /* ============================================================================
@@ -1627,20 +1723,6 @@ body {
   margin-block: calc(var(--p-spacing) * 1.1);
 }
 
-/* the lit diagonal along the cut corner */
-.callout::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: calc(100% - var(--br-cut));
-  width: calc(var(--br-cut) * 1.4142);
-  height: 1px;
-  background: var(--callout-color);
-  opacity: 0.8;
-  transform-origin: 0 0;
-  transform: rotate(45deg);
-  pointer-events: none;
-}
 
 .callout-title {
   font-family: var(--br-font-hud);
@@ -1781,23 +1863,21 @@ body:not(.br-hud-sentence-case) .metadata-property-key-input { text-transform: u
 .metadata-property-icon { color: var(--br-text-faint); }
 .metadata-property:hover .metadata-property-icon { color: var(--br-signal); }
 .metadata-properties-heading { display: none; }
-.metadata-container { background: transparent; }
-
-/* The corner was already cut, but a cut alone just stops the border; the
-   callouts draw a lit diagonal across theirs, so the property drawer does the
-   same. Identical construction, in the drawer's own border colour. */
-.metadata-container::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: calc(100% - var(--br-cut));
-  width: calc(var(--br-cut) * 1.4142);
-  height: 1px;
-  background: var(--metadata-border-color);
-  transform-origin: 0 0;
-  transform: rotate(45deg);
-  pointer-events: none;
+.metadata-container {
+  background-color: transparent;
+  --br-close-color: var(--metadata-border-color);
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-a);
+  background-position: top right;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
 }
+
 
 .metadata-property[data-property-key="tags"] .multi-select-pill,
 .multi-select-pill {
@@ -1819,10 +1899,11 @@ body {
   --input-border-width: 1px;
   --interactive-normal: transparent;
   --interactive-hover: color-mix(in oklch, var(--br-signal) 10%, transparent);
-  --toggle-radius: 2px;
-  --toggle-thumb-radius: 1px;
-  --toggle-thumb-color: var(--br-text-muted);
+  --toggle-radius: 0px;
+  --toggle-thumb-radius: 0px;
+  --toggle-thumb-color: var(--br-edge-2);
   --toggle-border-width: 1px;
+  --br-toggle-cut: 5px;
   --slider-thumb-radius: 1px;
   --slider-thumb-width: 10px;
   --slider-thumb-height: 16px;
@@ -1873,15 +1954,18 @@ button:not(.clickable-icon) {
   background-color: transparent;
   color: var(--br-text-muted);
   clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  --br-close-cut: 6px;
   transition: color 90ms linear, border-color 90ms linear, background-color 90ms linear;
 }
 body:not(.br-hud-sentence-case) button:not(.clickable-icon) { text-transform: uppercase; }
 button:not(.clickable-icon):hover {
+  --br-close-color: var(--br-signal);
   background-color: color-mix(in oklch, var(--br-signal) 10%, transparent);
   border-color: var(--br-signal);
   color: var(--br-signal);
 }
 button.mod-cta {
+  --br-close-color: var(--br-signal);
   background-color: var(--br-signal);
   border-color: var(--br-signal);
   color: var(--br-on-signal);
@@ -1904,13 +1988,135 @@ input:focus, textarea:focus, .dropdown:focus, select:focus {
   outline: none;
 }
 
-.checkbox-container { background-color: var(--br-edge); border: 1px solid var(--br-hairline); }
-.checkbox-container.is-enabled {
-  background-color: var(--br-signal);
-  border-color: var(--br-signal);
-  box-shadow: var(--br-bloom-signal);
+/* ---- toggles: a two-cell segment readout ---------------------------------
+   Not a knob sliding in a groove — the control is two cells and the lit one
+   moves, which reads as a state indicator in the same family as the table
+   headers and the status readout rather than as a generic switch.
+
+   Everything is proportional: the cell is 50% of the track and travels by its
+   own width, so one set of rules covers the standard, small, modal, list and
+   mobile variants that core sizes differently. The housing takes the theme's
+   two-corner cut.
+
+   The focus ring is drawn as a border plus an INSET shadow rather than an
+   outline, because clip-path clips anything painted outside the box — an
+   outline or an outer box-shadow would simply be cut away. */
+.checkbox-container {
+  position: relative;
+  border-radius: 0;
+  --br-toggle-edge: var(--br-hairline);
+  background-color: var(--br-panel);
+  border: var(--toggle-border-width) solid var(--br-toggle-edge);
+  clip-path: polygon(
+      0 0, calc(100% - var(--br-toggle-cut)) 0, 100% var(--br-toggle-cut),
+      100% 100%, var(--br-toggle-cut) 100%, 0 calc(100% - var(--br-toggle-cut)));
+  transition: border-color 120ms linear, background-color 120ms linear;
 }
-.checkbox-container.is-enabled::after { background-color: var(--br-on-signal); }
+
+/* clip-path slices the border away at both cuts, so the outline would sit
+   open at the corners. Core's ::before here is a transparent hover overlay it
+   never shows, so it is reused to draw the two missing diagonals — the same
+   closing move the callouts and the property drawer make, done with a pair of
+   gradients because a single pseudo-element has to cover both corners. It
+   paints above the lit cell so the bottom-left diagonal survives the fill. */
+.checkbox-container::before {
+  content: "";
+  position: absolute;
+  /* the cut is on the border box but a pseudo-element's inset:0 is the padding
+     box, so the diagonals land a border-width short without this */
+  inset: calc(var(--toggle-border-width) * -1);
+  opacity: 1;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-toggle-edge) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w))),
+    linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-toggle-edge) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-size: var(--br-toggle-cut) var(--br-toggle-cut);
+  background-position: top right, bottom left;
+  background-repeat: no-repeat;
+}
+/* Core sizes the knob per variant — .mod-small, .modal and the list group all
+   set their own width, height and offset — and it leaves a 2px nudge on the
+   resting transform. Each of those selectors is matched here so the cell is
+   half the housing in every context, and the resting transform is zeroed
+   rather than inherited. `inset` is used instead of width/height so the cell
+   fills its half exactly against the border box. */
+.checkbox-container::after,
+.checkbox-container.mod-small::after,
+.modal .checkbox-container::after,
+body:not(.is-mobile) .setting-group.mod-list .checkbox-container::after,
+body.is-mobile .checkbox-container::after {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  transform: translateX(0);
+  background-color: var(--toggle-thumb-color);
+  box-shadow: none;
+  transition: transform 130ms cubic-bezier(.2, .8, .2, 1),
+              background-color 130ms linear;
+}
+.checkbox-container.mod-small { --br-toggle-cut: 4px; }
+
+/* the lit cell crosses to the other side */
+.checkbox-container.is-enabled {
+  --br-toggle-edge: color-mix(in oklch, var(--br-signal) 55%, transparent);
+  background-color: var(--br-panel);
+}
+.checkbox-container.is-enabled::after,
+.checkbox-container.mod-small.is-enabled::after,
+.modal .checkbox-container.is-enabled::after,
+body:not(.is-mobile) .setting-group.mod-list .checkbox-container.is-enabled::after,
+body.is-mobile .checkbox-container.is-enabled::after {
+  transform: translateX(100%);
+  background-color: var(--br-signal);
+  box-shadow: 0 0 calc(var(--br-glow-r) * 0.7)
+              color-mix(in oklch, var(--br-signal) var(--br-glow-mix), transparent);
+}
+
+/* hover warms the housing and the dead cell */
+.checkbox-container:where(:not(.is-disabled)):hover {
+  --br-toggle-edge: color-mix(in oklch, var(--br-signal) 45%, transparent);
+}
+.checkbox-container:where(:not(.is-disabled)):hover::after {
+  background-color: color-mix(in oklch, var(--br-signal) 26%, var(--br-edge-2));
+}
+.checkbox-container.is-enabled:where(:not(.is-disabled)):hover::after {
+  background-color: color-mix(in oklch, var(--br-signal) 88%, white 12%);
+}
+
+/* press */
+.checkbox-container:where(:not(.is-disabled)):active::after,
+.checkbox-container.mod-small:where(:not(.is-disabled)):active::after,
+.modal .checkbox-container:where(:not(.is-disabled)):active::after,
+.modal .checkbox-container.is-enabled:where(:not(.is-disabled)):active::after,
+body:not(.is-mobile) .setting-group.mod-list .checkbox-container:where(:not(.is-disabled)):active::after {
+  width: auto;
+  filter: brightness(1.25);
+}
+
+/* focus has to survive the clip, so it is drawn inside the box */
+.checkbox-container:focus-visible {
+  --br-toggle-edge: var(--br-signal);
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--br-signal);
+}
+
+.checkbox-container.is-disabled {
+  --br-toggle-edge: var(--br-hairline);
+  opacity: 0.45;
+}
+.checkbox-container.is-disabled::after {
+  background-color: var(--br-edge-2);
+  box-shadow: none;
+}
+
 
 /* task checkboxes in prose */
 .markdown-rendered input[type="checkbox"],
@@ -1999,6 +2205,7 @@ body {
 .tooltip .tooltip-arrow { display: none; }
 
 .notice {
+  --br-close-color: var(--br-hairline-hot);
   background-color: var(--br-panel);
   border: 1px solid var(--br-hairline-hot);
   border-left: 2px solid var(--br-signal);
@@ -3076,8 +3283,8 @@ body.mod-linux {
   --clickable-icon-radius: 2px;
   --input-radius: 2px;
   --search-input-radius: 2px;
-  --toggle-radius: 2px;
-  --toggle-thumb-radius: 1px;
+  --toggle-radius: 0px;
+  --toggle-thumb-radius: 0px;
   --swatch-radius: 2px;
   --corner-shape: bevel;
 }
@@ -3116,8 +3323,8 @@ body.is-tablet {
   --search-input-radius: 0px;
   --modal-radius: 0px;
   --menu-radius: 0px;
-  --toggle-radius: 2px;
-  --toggle-thumb-radius: 1px;
+  --toggle-radius: 0px;
+  --toggle-thumb-radius: 0px;
   --checkbox-radius: 0px;
   --swatch-radius: 2px;
   --radius-s: 3px;
@@ -3312,6 +3519,106 @@ body.is-mobile .mobile-toolbar-option,
 body.is-mobile .memento-add-btn.memento-floating-btn { border-radius: 0; }
 body.is-mobile .mobile-toolbar-options-list-container,
 body.is-mobile .mobile-toolbar-floating-options { clip-path: var(--br-clip-oct); }
+
+/* --- closing every mobile cut -------------------------------------------
+   Touch surfaces are cut on more than one corner, so the single top-right
+   diagonal the desktop uses is not enough. Band A closes the top-right and
+   bottom-left; band B closes the top-left and bottom-right. Each group sets
+   --br-close-cut to the same token its clip-path is built from, so the
+   diagonal can never drift out of step with the cut. */
+
+/* four corners, large cut */
+body.is-mobile .mobile-navbar,
+body.is-mobile .mobile-toolbar-options-list-container,
+body.is-mobile .mobile-toolbar-floating-options,
+body.is-mobile .memento-add-btn.memento-floating-btn {
+  --br-close-cut: var(--br-cut-touch);
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-b), var(--br-close-a), var(--br-close-a), var(--br-close-b);
+  background-position: top left, top right, bottom left, bottom right;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+
+/* four corners, small cut */
+body.is-mobile .mobile-navbar-action .clickable-icon,
+body.is-mobile .view-header .clickable-icon,
+body.is-mobile .view-actions .clickable-icon,
+body.is-mobile .sidebar-toggle-button,
+body.is-mobile .workspace-sidedock-vault-profile .clickable-icon,
+body.is-mobile button:not(.clickable-icon),
+body.is-mobile .workspace-drawer-vault-switcher,
+body.is-mobile .view-actions.mod-raised,
+body.is-mobile .notice,
+body.is-mobile .search-params,
+body.is-mobile .more-options-icon,
+body.is-mobile .search-input-clear-button {
+  --br-close-cut: var(--br-cut-touch-s);
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-b), var(--br-close-a), var(--br-close-a), var(--br-close-b);
+  background-position: top left, top right, bottom left, bottom right;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+body.is-mobile .notice { --br-close-color: var(--br-hairline-hot); }
+
+/* sheets: only the two top corners are cut */
+body.is-phone .menu,
+body.is-mobile .prompt,
+body.is-phone .modal-container .modal,
+body.is-phone .modal.mod-confirmation,
+body.is-mobile .suggestion-container,
+body.is-mobile .mobile-option-container {
+  --br-close-cut: var(--br-cut-touch);
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-b), var(--br-close-a);
+  background-position: top left, top right;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+
+/* the drawers are cut only on the edge that faces the page */
+body.is-mobile .workspace-drawer.mod-left {
+  --br-close-cut: var(--br-cut-touch);
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-a), var(--br-close-b);
+  background-position: top right, bottom right;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+body.is-mobile .workspace-drawer.mod-right {
+  --br-close-cut: var(--br-cut-touch);
+  --br-close-a: linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  --br-close-b: linear-gradient(to bottom right, transparent calc(50% - var(--br-close-w)),
+      var(--br-close-color) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
+  background-image: var(--br-close-b), var(--br-close-a);
+  background-position: top left, bottom left;
+  background-size: var(--br-close-cut) var(--br-close-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
 body.is-mobile .memento-add-btn.memento-floating-btn { clip-path: var(--br-clip-oct-s); }
 
 /* --navbar-radius is declared on `.is-mobile.is-floating-nav`, which needs a
