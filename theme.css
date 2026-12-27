@@ -1917,6 +1917,13 @@ body {
   --checkbox-size: 15px;
 }
 
+/* core sets these two on .mod-macos, which outranks the body rule above, and
+   changes them between releases */
+body.mod-macos:not(.is-mobile) {
+  --slider-thumb-width: 30px;
+  --slider-track-height: 2px;
+}
+
 button:not(.clickable-icon),
 .dropdown,
 input[type="text"], input[type="search"], input[type="email"],
@@ -1979,6 +1986,15 @@ button.mod-cta:hover {
 }
 button.mod-warning { background-color: var(--br-red); border-color: var(--br-red); color: var(--br-text-bright); }
 
+/* steppers (the - / + pair, Obsidian 1.16): one housing, so only the outer
+   corner is cut and the seam is core's own divider */
+.stepper .stepper-button:first-child { border-right: 0 !important; }
+.stepper .stepper-button:last-child { border-left: 0 !important; }
+body:not(.is-mobile) .stepper .stepper-button:first-child {
+  clip-path: none !important;
+  background-image: none !important;
+}
+
 /* the focus ring is an accessibility guarantee, so it is drawn with a solid
    2px halo that survives --br-glow-strength: 0 */
 input:focus-visible, textarea:focus-visible, .dropdown:focus-visible, select:focus-visible,
@@ -2002,15 +2018,21 @@ input:focus, textarea:focus, .dropdown:focus, select:focus {
    outline, because clip-path clips anything painted outside the box — an
    outline or an outer box-shadow would simply be cut away. */
 .checkbox-container {
-  position: relative;
-  border-radius: 0;
+  position: relative !important;
+  inset: auto !important;
+  padding: 0 !important;
+  translate: none !important;
+  scale: none !important;
+  rotate: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
   --br-toggle-edge: var(--br-hairline);
-  background-color: var(--br-panel);
-  border: var(--toggle-border-width) solid var(--br-toggle-edge);
+  background: var(--br-panel) !important;
+  border: 1px solid var(--br-toggle-edge) !important;
   clip-path: polygon(
       0 0, calc(100% - var(--br-toggle-cut)) 0, 100% var(--br-toggle-cut),
-      100% 100%, var(--br-toggle-cut) 100%, 0 calc(100% - var(--br-toggle-cut)));
-  transition: border-color 120ms linear, background-color 120ms linear;
+      100% 100%, var(--br-toggle-cut) 100%, 0 calc(100% - var(--br-toggle-cut))) !important;
+  transition: border-color 120ms linear, background-color 120ms linear !important;
 }
 
 /* clip-path slices the border away at both cuts, so the outline would sit
@@ -2020,64 +2042,55 @@ input:focus, textarea:focus, .dropdown:focus, select:focus {
    gradients because a single pseudo-element has to cover both corners. It
    paints above the lit cell so the bottom-left diagonal survives the fill. */
 .checkbox-container::before {
-  content: "";
-  position: absolute;
+  all: initial !important;
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
   /* the cut is on the border box but a pseudo-element's inset:0 is the padding
      box, so the diagonals land a border-width short without this */
-  inset: calc(var(--toggle-border-width) * -1);
-  opacity: 1;
-  z-index: 2;
-  pointer-events: none;
+  inset: -1px !important;
+  opacity: 1 !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
   background-image:
     linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
       var(--br-toggle-edge) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w))),
     linear-gradient(to top right, transparent calc(50% - var(--br-close-w)),
-      var(--br-toggle-edge) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w)));
-  background-size: var(--br-toggle-cut) var(--br-toggle-cut);
-  background-position: top right, bottom left;
-  background-repeat: no-repeat;
+      var(--br-toggle-edge) calc(50% - var(--br-close-w)) calc(50% + var(--br-close-w)), transparent calc(50% + var(--br-close-w))) !important;
+  background-size: var(--br-toggle-cut) var(--br-toggle-cut) !important;
+  background-position: top right, bottom left !important;
+  background-repeat: no-repeat !important;
 }
-/* Core sizes the knob per variant — .mod-small, .modal and the list group all
-   set their own width, height and offset — and it leaves a 2px nudge on the
-   resting transform. Each of those selectors is matched here so the cell is
-   half the housing in every context, and the resting transform is zeroed
-   rather than inherited. `inset` is used instead of width/height so the cell
-   fills its half exactly against the border box. */
-.checkbox-container::after,
-.checkbox-container.mod-small::after,
-.modal .checkbox-container::after,
-body:not(.is-mobile) .setting-group.mod-list .checkbox-container::after,
-body.is-mobile .checkbox-container::after {
-  content: "";
-  position: absolute;
-  inset: 0 50% 0 0;
-  width: auto;
-  height: auto;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  transform: translateX(0);
-  background-color: var(--toggle-thumb-color);
-  box-shadow: none;
+/* Update-proof. Obsidian rewrites its own toggle in almost every release (1.16.2
+   moved the knob from `transform` to `translate`, so the two shifts added up).
+   `all: initial` wipes whatever core puts on the cell, today's properties and
+   tomorrow's, and the lines after it draw it from nothing: half the housing,
+   whatever size core gives the housing. Only the class names
+   .checkbox-container and .is-enabled are relied on; if those ever go, none of
+   this matches and core's own toggle shows. Keep every !important. */
+.checkbox-container::after {
+  all: initial !important;
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 50% 0 0 !important;
+  background-color: var(--br-edge-2) !important;
+  pointer-events: none !important;
   transition: transform 130ms cubic-bezier(.2, .8, .2, 1),
-              background-color 130ms linear;
+              background-color 130ms linear !important;
 }
 .checkbox-container.mod-small { --br-toggle-cut: 4px; }
 
 /* the lit cell crosses to the other side */
 .checkbox-container.is-enabled {
   --br-toggle-edge: color-mix(in oklch, var(--br-signal) 55%, transparent);
-  background-color: var(--br-panel);
+  background: var(--br-panel) !important;
 }
-.checkbox-container.is-enabled::after,
-.checkbox-container.mod-small.is-enabled::after,
-.modal .checkbox-container.is-enabled::after,
-body:not(.is-mobile) .setting-group.mod-list .checkbox-container.is-enabled::after,
-body.is-mobile .checkbox-container.is-enabled::after {
-  transform: translateX(100%);
-  background-color: var(--br-signal);
+.checkbox-container.is-enabled::after {
+  transform: translateX(100%) !important;
+  background-color: var(--br-signal) !important;
   box-shadow: 0 0 calc(var(--br-glow-r) * 0.7)
-              color-mix(in oklch, var(--br-signal) var(--br-glow-mix), transparent);
+              color-mix(in oklch, var(--br-signal) var(--br-glow-mix), transparent) !important;
 }
 
 /* hover warms the housing and the dead cell */
@@ -2085,36 +2098,33 @@ body.is-mobile .checkbox-container.is-enabled::after {
   --br-toggle-edge: color-mix(in oklch, var(--br-signal) 45%, transparent);
 }
 .checkbox-container:where(:not(.is-disabled)):hover::after {
-  background-color: color-mix(in oklch, var(--br-signal) 26%, var(--br-edge-2));
+  background-color: color-mix(in oklch, var(--br-signal) 26%, var(--br-edge-2)) !important;
 }
 .checkbox-container.is-enabled:where(:not(.is-disabled)):hover::after {
-  background-color: color-mix(in oklch, var(--br-signal) 88%, white 12%);
+  background-color: color-mix(in oklch, var(--br-signal) 88%, white 12%) !important;
 }
 
 /* press */
-.checkbox-container:where(:not(.is-disabled)):active::after,
-.checkbox-container.mod-small:where(:not(.is-disabled)):active::after,
-.modal .checkbox-container:where(:not(.is-disabled)):active::after,
-.modal .checkbox-container.is-enabled:where(:not(.is-disabled)):active::after,
-body:not(.is-mobile) .setting-group.mod-list .checkbox-container:where(:not(.is-disabled)):active::after {
-  width: auto;
-  filter: brightness(1.25);
+.checkbox-container:where(:not(.is-disabled)):active::after {
+  filter: brightness(1.25) !important;
 }
 
 /* focus has to survive the clip, so it is drawn inside the box */
 .checkbox-container:focus-visible {
   --br-toggle-edge: var(--br-signal);
-  outline: none;
-  box-shadow: inset 0 0 0 1px var(--br-signal);
+  outline: none !important;
+  box-shadow: inset 0 0 0 1px var(--br-signal) !important;
 }
 
 .checkbox-container.is-disabled {
   --br-toggle-edge: var(--br-hairline);
-  opacity: 0.45;
+  opacity: 0.45 !important;
 }
-.checkbox-container.is-disabled::after {
-  background-color: var(--br-edge-2);
-  box-shadow: none;
+/* anything else core may ever put inside the housing stays hidden, and
+   `all: initial` also dropped the outline core adds for forced colours */
+.checkbox-container > * { opacity: 0 !important; }
+@media (forced-colors: active) {
+  .checkbox-container::after { outline: 1px solid ButtonBorder !important; }
 }
 
 
@@ -3571,6 +3581,23 @@ body.is-mobile .search-input-clear-button {
   background-clip: border-box;
 }
 body.is-mobile .notice { --br-close-color: var(--br-hairline-hot); }
+
+/* a stepper is one octagon split in two: each half keeps its outer corners */
+body.is-mobile .stepper .stepper-button:first-child {
+  clip-path: polygon(
+      var(--br-cut-touch-s) 0, 100% 0, 100% 100%, var(--br-cut-touch-s) 100%,
+      0 calc(100% - var(--br-cut-touch-s)), 0 var(--br-cut-touch-s)) !important;
+  background-image: var(--br-close-b), var(--br-close-a) !important;
+  background-position: top left, bottom left !important;
+}
+body.is-mobile .stepper .stepper-button:last-child {
+  clip-path: polygon(
+      0 0, calc(100% - var(--br-cut-touch-s)) 0, 100% var(--br-cut-touch-s),
+      100% calc(100% - var(--br-cut-touch-s)), calc(100% - var(--br-cut-touch-s)) 100%,
+      0 100%) !important;
+  background-image: var(--br-close-a), var(--br-close-b) !important;
+  background-position: top right, bottom right !important;
+}
 
 /* sheets: only the two top corners are cut */
 body.is-phone .menu,
